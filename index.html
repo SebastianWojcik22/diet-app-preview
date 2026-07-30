@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diet APP — podgląd UI</title>
+<style>
+  :root{ color-scheme: light; }
+  *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body{ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:#eef1f5; color:#111827; padding:18px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .hint{ font-size:12.5px; color:#6b7280; text-align:center; max-width:420px; line-height:1.5; }
+  .hint b{ color:#374151; }
+
+  /* Ramka telefonu */
+  .phone{ width:360px; height:740px; background:#fff; border-radius:38px; border:1px solid #d7dce3;
+    box-shadow:0 24px 60px rgba(17,24,39,.18); overflow:hidden; position:relative; display:flex; flex-direction:column; }
+  .notch{ position:absolute; top:0; left:50%; transform:translateX(-50%); width:150px; height:26px; background:#fff; border-radius:0 0 16px 16px; z-index:5; }
+  .statusbar{ height:40px; display:flex; align-items:center; justify-content:space-between; padding:0 22px; font-size:12px; color:#111827; font-weight:600; }
+  .appbar{ height:52px; display:flex; align-items:center; justify-content:center; border-bottom:1px solid #f0f0f0; font-weight:700; font-size:16px; }
+  .screen{ flex:1; overflow:auto; }
+  .pad{ padding:16px; }
+
+  /* Zakładki */
+  .tabbar{ height:64px; border-top:1px solid #eee; display:flex; background:#fff; }
+  .tab{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:#9ca3af; font-size:11px; cursor:pointer; }
+  .tab.active{ color:#111827; font-weight:700; }
+  .tab .ic{ font-size:19px; }
+
+  /* Komponenty */
+  .summary{ background:#111827; border-radius:16px; padding:18px; margin-bottom:14px; }
+  .summary .kcal{ color:#fff; font-size:32px; font-weight:800; }
+  .summary .macros{ color:#9ca3af; margin-top:4px; font-size:13px; }
+  .bar{ height:6px; background:#374151; border-radius:4px; margin-top:12px; overflow:hidden; }
+  .bar > i{ display:block; height:100%; background:#22c55e; border-radius:4px; }
+  .goal{ color:#9ca3af; font-size:11px; margin-top:6px; }
+  .row{ padding:12px 2px; border-bottom:1px solid #f0f0f0; display:flex; justify-content:space-between; align-items:center; }
+  .row .nm{ font-size:15px; font-weight:600; }
+  .row .mt{ color:#6b7280; font-size:12px; margin-top:2px; }
+  .row .kc{ font-weight:700; }
+  .empty{ text-align:center; color:#9ca3af; margin-top:50px; font-size:13px; }
+
+  label.fld{ display:block; font-size:12px; color:#6b7280; margin:10px 0 4px; }
+  input.in{ width:100%; border:1px solid #d1d5db; border-radius:10px; padding:12px; font-size:15px; }
+  input.in:focus{ outline:none; border-color:#111827; }
+  .btn{ width:100%; background:#111827; color:#fff; border:0; border-radius:10px; padding:14px; font-weight:700; font-size:15px; cursor:pointer; margin-top:12px; }
+  .btn.sec{ background:#fff; color:#111827; border:1px solid #111827; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .chip{ border:1px solid #d1d5db; border-radius:20px; padding:7px 12px; font-size:12px; cursor:pointer; background:#fff; }
+  .chip:active{ background:#f3f4f6; }
+  .card{ border:1px solid #eee; border-radius:14px; padding:14px; margin-top:12px; }
+  .card .nm{ font-size:15px; font-weight:700; }
+  .warn{ color:#b45309; font-size:12px; margin-top:2px; }
+  .prev{ color:#374151; font-size:13px; margin-top:8px; }
+  .big{ font-size:26px; font-weight:800; }
+  .note{ color:#9ca3af; font-size:11.5px; margin-top:6px; line-height:1.4; }
+  .title{ font-size:26px; font-weight:800; text-align:center; margin:40px 0 20px; }
+  .link{ text-align:center; color:#2563eb; margin-top:14px; font-size:13px; cursor:pointer; }
+  .logout{ text-align:center; color:#dc2626; margin-top:14px; font-size:13px; cursor:pointer; }
+</style>
+</head>
+<body>
+  <div class="hint">🔎 <b>Podgląd UX/UI Diet APP.</b> Klikaj zakładki, dodawaj produkty, zmieniaj dane w profilu — makra i TDEE liczą się na żywo (tą samą logiką, co aplikacja). Powiedz mi, co zmienić wizualnie lub jaki masz pomysł.</div>
+
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="statusbar"><span id="clock">9:41</span><span>▂▄▆ 100%</span></div>
+    <div class="appbar" id="appbar">Dziennik</div>
+    <div class="screen" id="screen"></div>
+    <div class="tabbar" id="tabbar">
+      <div class="tab" data-s="diary"><span class="ic">📖</span>Dziennik</div>
+      <div class="tab" data-s="add"><span class="ic">➕</span>Dodaj</div>
+      <div class="tab" data-s="profile"><span class="ic">👤</span>Profil</div>
+    </div>
+  </div>
+
+<script>
+/* ---- Logika przeniesiona z src/services (makra + TDEE) ---- */
+const r1=n=>Math.round(n*10)/10, r0=n=>Math.round(n);
+const p100=v=>(typeof v==="number"&&isFinite(v))?v:0;
+function computeEntryMacros(p,q){const f=q/100;return{kcal:r0(p100(p.kcal)*f),protein_g:r1(p100(p.protein)*f),carbs_g:r1(p100(p.carbs)*f),fat_g:r1(p100(p.fat)*f)};}
+function sumMacros(es){return es.reduce((a,e)=>({kcal:a.kcal+e.kcal,protein_g:r1(a.protein_g+e.protein_g),carbs_g:r1(a.carbs_g+e.carbs_g),fat_g:r1(a.fat_g+e.fat_g)}),{kcal:0,protein_g:0,carbs_g:0,fat_g:0});}
+const AF={sedentary:1.2,light:1.375,moderate:1.55,active:1.725,very_active:1.9}, U=0.125;
+function bmr(s,w,h,a){return 10*w+6.25*h-5*a+(s==="male"?5:s==="female"?-161:-78);}
+function tdeeRange(s,w,h,a,act){const v=bmr(s,w,h,a)*AF[act];return{low:Math.round(v*(1-U)),mid:Math.round(v),high:Math.round(v*(1+U))};}
+function targetRange(t,goal){const f=1+({cut:-0.15,maintain:0,bulk:0.1})[goal];return{low:Math.round(t.low*f),high:Math.round(t.high*f)};}
+
+/* ---- Przykładowe produkty (offline, do prezentacji) ---- */
+const PRODUCTS=[
+  {barcode:"5900512983423", name:"Jogurt naturalny", brand:"Piątnica", kcal:61, protein:4.3, carbs:4.7, fat:2.7, verified:true},
+  {barcode:"5901234123457", name:"Pierś z kurczaka", brand:null, kcal:165, protein:31, carbs:0, fat:3.6, verified:true},
+  {barcode:"5900000000017", name:"Ryż biały (suchy)", brand:null, kcal:349, protein:6.7, carbs:79, fat:0.7, verified:true},
+  {barcode:"5900000000024", name:"Baton proteinowy", brand:"NoName", kcal:360, protein:30, carbs:33, fat:11, verified:false},
+];
+const goalLabel={maintain:"utrzymanie",cut:"redukcja",bulk:"masa"};
+
+/* ---- Stan ---- */
+const state={ screen:"login", diary:[], profile:{sex:"male",weight:80,height:180,age:30,activity:"moderate",goal:"maintain"}, add:{product:null,qty:100} };
+const el=id=>document.getElementById(id);
+
+function setScreen(s){ state.screen=s; render(); }
+
+function render(){
+  const S=state.screen;
+  el("tabbar").style.display = (S==="login") ? "none" : "flex";
+  el("appbar").style.display = (S==="login") ? "none" : "flex";
+  [...document.querySelectorAll(".tab")].forEach(t=>t.classList.toggle("active", t.dataset.s===S));
+  const titles={diary:"Dziennik",add:"Dodaj produkt",profile:"Profil"};
+  if(titles[S]) el("appbar").textContent=titles[S];
+  el("screen").innerHTML = ({login:loginView, diary:diaryView, add:addView, profile:profileView})[S]();
+  wire(S);
+}
+
+function loginView(){ return `<div class="pad">
+  <div class="title">Diet APP</div>
+  <label class="fld">E-mail</label><input class="in" id="email" placeholder="ty@example.com" value="ty@example.com">
+  <label class="fld">Hasło</label><input class="in" id="pass" type="password" value="••••••••">
+  <button class="btn" id="loginBtn">Zaloguj się</button>
+  <div class="link">Nie masz konta? Zarejestruj się</div>
+</div>`; }
+
+function diaryView(){
+  const t=sumMacros(state.diary);
+  const goalR=targetRange(tdeeRange(state.profile.sex,state.profile.weight,state.profile.height,state.profile.age,state.profile.activity), state.profile.goal);
+  const pct=Math.min(100, goalR.high? Math.round(t.kcal/goalR.high*100):0);
+  const rows = state.diary.length ? state.diary.map(e=>`<div class="row"><div><div class="nm">${e.name}</div><div class="mt">${e.qty} g · B ${e.protein_g} · W ${e.carbs_g} · T ${e.fat_g}</div></div><div class="kc">${e.kcal} kcal</div></div>`).join("")
+    : `<div class="empty">Brak wpisów.<br>Dodaj produkt w zakładce „Dodaj".</div>`;
+  return `<div class="pad">
+    <div class="summary">
+      <div class="kcal">${t.kcal} <span style="font-size:15px;color:#9ca3af;font-weight:600">/ ${goalR.low}–${goalR.high} kcal</span></div>
+      <div class="macros">Białko ${t.protein_g} g · Węgle ${t.carbs_g} g · Tłuszcz ${t.fat_g} g</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="goal">Cel: ${goalLabel[state.profile.goal]} · widełki dzienne</div>
+    </div>
+    ${rows}
+  </div>`;
+}
+
+function addView(){
+  const p=state.add.product;
+  const prev = p ? computeEntryMacros(p, Number(state.add.qty)||0) : null;
+  return `<div class="pad">
+    <label class="fld">Kod kreskowy</label>
+    <input class="in" id="barcode" inputmode="numeric" placeholder="zeskanuj lub wpisz">
+    <button class="btn sec" id="findBtn">Znajdź produkt</button>
+    <div class="fld">Szybki wybór (demo):</div>
+    <div class="chips" id="chips">${PRODUCTS.map(p=>`<div class="chip" data-b="${p.barcode}">${p.name}</div>`).join("")}</div>
+    ${p?`<div class="card">
+      <div class="nm">${p.name}${p.brand?" · "+p.brand:""}</div>
+      ${!p.verified?'<div class="warn">⚠ dane niezweryfikowane — potwierdź</div>':''}
+      <label class="fld">Ilość (g)</label>
+      <input class="in" id="qty" inputmode="numeric" value="${state.add.qty}">
+      <div class="prev">${prev.kcal} kcal · B ${prev.protein_g} · W ${prev.carbs_g} · T ${prev.fat_g}</div>
+      <button class="btn" id="saveBtn">Dodaj do dziennika</button>
+    </div>`:''}
+  </div>`;
+}
+
+function profileView(){
+  const pr=state.profile;
+  const t=tdeeRange(pr.sex,pr.weight,pr.height,pr.age,pr.activity);
+  const g=targetRange(t,pr.goal);
+  return `<div class="pad">
+    <label class="fld">Waga (kg)</label><input class="in prof" data-k="weight" inputmode="numeric" value="${pr.weight}">
+    <label class="fld">Wzrost (cm)</label><input class="in prof" data-k="height" inputmode="numeric" value="${pr.height}">
+    <label class="fld">Wiek</label><input class="in prof" data-k="age" inputmode="numeric" value="${pr.age}">
+    <label class="fld">Cel</label>
+    <div class="chips">${["maintain","cut","bulk"].map(x=>`<div class="chip" data-goal="${x}" style="${pr.goal===x?'background:#111827;color:#fff;border-color:#111827':''}">${goalLabel[x]}</div>`).join("")}</div>
+    <div class="card">
+      <div class="fld" style="margin-top:0">Zapotrzebowanie (widełki)</div>
+      <div class="big">${t.low}–${t.high} kcal</div>
+      <div class="prev">Cel (${goalLabel[pr.goal]}): ${g.low}–${g.high} kcal</div>
+      <div class="note">Szacunek z pasmem błędu ~10–15%. Rekalibracja po 2–3 tyg. na realnej wadze. Nigdy jedna „magiczna" liczba.</div>
+    </div>
+    <div class="logout">Wyloguj się</div>
+  </div>`;
+}
+
+function wire(S){
+  if(S==="login"){ el("loginBtn").onclick=()=>setScreen("diary"); }
+  if(S==="add"){
+    const chips=el("chips"); if(chips) chips.onclick=e=>{ const b=e.target.dataset.b; if(!b) return; pick(b); };
+    const fb=el("findBtn"); if(fb) fb.onclick=()=>{ const v=el("barcode").value.trim(); if(v) pick(v); };
+    const q=el("qty"); if(q) q.oninput=()=>{ state.add.qty=q.value; const p=state.add.product; if(p){ const pr=computeEntryMacros(p,Number(q.value)||0); document.querySelector(".prev").textContent=`${pr.kcal} kcal · B ${pr.protein_g} · W ${pr.carbs_g} · T ${pr.fat_g}`; } };
+    const sb=el("saveBtn"); if(sb) sb.onclick=save;
+  }
+  if(S==="profile"){
+    [...document.querySelectorAll(".prof")].forEach(i=>i.oninput=()=>{ state.profile[i.dataset.k]=Number(i.value)||0; renderProfileCard(); });
+    [...document.querySelectorAll("[data-goal]")].forEach(c=>c.onclick=()=>{ state.profile.goal=c.dataset.goal; render(); });
+  }
+}
+function renderProfileCard(){ const pr=state.profile; const t=tdeeRange(pr.sex,pr.weight,pr.height,pr.age,pr.activity); const g=targetRange(t,pr.goal);
+  const card=document.querySelector(".card"); if(card) card.querySelector(".big").textContent=`${t.low}–${t.high} kcal`; if(card) card.querySelector(".prev").textContent=`Cel (${goalLabel[pr.goal]}): ${g.low}–${g.high} kcal`; }
+
+function pick(barcode){ const p=PRODUCTS.find(x=>x.barcode===barcode); if(!p){ alert("Nie znaleziono. Wkrótce: dodaj produkt ręcznie (KAN-38)."); return; } state.add.product=p; state.add.qty=100; render(); }
+function save(){ const p=state.add.product; if(!p) return; const m=computeEntryMacros(p,Number(state.add.qty)||0); state.diary.unshift({name:p.name,qty:Number(state.add.qty)||0,...m}); state.add.product=null; state.add.qty=100; setScreen("diary"); }
+
+/* zegar */
+setInterval(()=>{ const d=new Date(); el("clock").textContent=d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); },1000);
+render();
+</script>
+</body>
+</html>
